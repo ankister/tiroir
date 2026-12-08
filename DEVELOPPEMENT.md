@@ -46,7 +46,7 @@ Identifiant d'application : `fr.antoine.Tiroir`.
 - Au lancement, l'application appelle `ensure_units()` dans un fil : migration (`migrate_old_installs()`) puis `apply_units()` si le drop-in n'existe pas. Rien ne tourne pour un utilisateur tant qu'il n'a pas ouvert l'application une fois.
 - Migration : coupe `rangement.*` s'ils sont activés ; retire les unités générées (repérées par `Description=Tiroir - `), `~/.local/share/tiroir`, le lanceur `~/.local/bin/tiroir`, l'entrée de menu et l'icône de `~/.local`. Config et historique gardés.
 - `tiroir --retirer` (moteur `--retirer`) : désactive les unités pour l'utilisateur et supprime le drop-in. Un RPM ne peut pas nettoyer les dossiers personnels : après `dnf remove` sans `--retirer`, il ne reste que des liens d'activation morts et le drop-in, sans effet.
-- Version 2.0 (passage à Rust). Licence déclarée `LicenseRef-proprietary` pour Tiroir faute de licence choisie, plus les licences des bibliothèques Rust incluses (MIT, Apache-2.0, Unicode-3.0, Unlicense, Zlib).
+- Version 2.0 (passage à Rust). Licence : `GPL-3.0-or-later` pour Tiroir (fichier `LICENSE`, installé par `%license`), plus les licences des bibliothèques Rust incluses dans le programme (MIT, Apache-2.0, Unicode-3.0, Unlicense, Zlib), déclarées dans `License:`.
 - Construit dans un conteneur Oracle Linux 10 (rpm 4.19, rust 1.97, gtk4 4.16, libadwaita 1.6) faute d'accès aux miroirs Fedora. Les variables `CARGO_PROFILE_RELEASE_DEBUG=2` et `CARGO_PROFILE_RELEASE_STRIP=false` gardent les infos de débogage pour le paquet `-debuginfo` (sinon cargo les retire et rpmbuild échoue sur un `debugsource` vide).
 - Mise à jour 1.1 (Python, noarch) → 2.0 testée dans le conteneur : `/usr/share/tiroir` disparaît, la configuration et l'historique écrits par 1.1 sont relus tels quels.
 
@@ -108,12 +108,10 @@ Fichiers cachés, liens symboliques, sous-dossiers, fichiers vides (Firefox cré
 - Interface : le choix en cas de conflit s'affiche sous son titre (il était coupé en « Garder les deux (numérot… ») ; la fenêtre d'une règle prend sa hauteur naturelle (680 px fixes coupaient la ligne « Dossier de destination »).
 - Petits écarts volontaires : un fichier de configuration illisible affiche un message dans une fenêtre au lieu de faire planter l'application ; une erreur d'enregistrement s'affiche dans un toast ; « Remettre à sa place » ne bloque plus l'interface pendant un rangement.
 
-## Problèmes connus, pas encore corrigés
+## Bugs corrigés en 2.0
 
-Repérés en relisant le code ; le comportement n'a pas été changé dans la 2.0.
-
-- **Rafale de fichiers** : quand beaucoup de changements arrivent d'un coup, systemd peut couper `tiroir.path` (limite de déclenchements des unités `.path`) ; la surveillance reste alors arrêtée jusqu'au prochain `--appliquer` ou à la prochaine session. À vérifier sur un vrai Fedora.
-- **Erreurs de `systemctl` masquées** : `install.sh` et le moteur (`--appliquer`, `ensure_units`) ignorent le résultat de `systemctl --user` ; si l'activation échoue, rien ne le signale.
+- **Rafale de fichiers** : chaque fichier rangé relance `tiroir.service` une fois de plus (le déplacement modifie le dossier surveillé). Au-delà de la limite de démarrages par défaut de systemd (5 en 10 s), le service refusait de démarrer et, d'après `systemd.path(5)`, cette erreur se propage à `tiroir.path`, qui arrête de surveiller jusqu'à la session suivante. Correction : `StartLimitIntervalSec=0` dans `tiroir.service` (paquet et unités générées), et `reset-failed` avant de relancer la surveillance. La limite propre aux unités `.path` (200 déclenchements en 2 s) est gardée comme garde-fou contre une boucle. Pas encore vérifié sur un vrai Fedora.
+- **Erreurs de `systemctl` masquées** : `apply_units` vérifie maintenant chaque `systemctl --user` (sauf `reset-failed` et les nettoyages d'anciennes unités, qui peuvent légitimement échouer). `--appliquer` sort en erreur avec le message de systemctl, l'application l'affiche dans une boîte de dialogue, `install.sh` s'arrête en l'expliquant.
 
 ## Choix faits et différences avec le script d'origine
 

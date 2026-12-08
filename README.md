@@ -149,3 +149,7 @@ cargo test             # tests du moteur, dont des tests de bout en bout dans un
 ```
 
 Les captures d'écran ont été prises avec libadwaita 1.5, en thème clair ; l'apparence peut légèrement différer selon la version de GNOME.
+
+## Licence
+
+Tiroir est un logiciel libre, distribué sous licence [GNU GPL version 3 ou ultérieure](LICENSE) (`GPL-3.0-or-later`).

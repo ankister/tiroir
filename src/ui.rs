@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Antoine
+
 //! Interface GTK 4 / libadwaita. Elle ne fait qu'éditer la configuration et
 //! (ré)écrire les unités systemd ; le rangement lui-même passe par le moteur.
 

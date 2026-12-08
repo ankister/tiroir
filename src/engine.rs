@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Antoine
+
 //! Moteur de rangement : configuration, application des règles, historique,
 //! annulation, unités systemd et reprise des anciennes installations.
 //!

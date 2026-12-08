@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>fr.antoine.Tiroir</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Tiroir</name>
   <summary>Range automatiquement tes fichiers selon tes règles</summary>
   <developer id="fr.antoine">

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Antoine
+
 //! Tests de bout en bout : le vrai programme, lancé dans un dossier personnel
 //! temporaire, avec de faux systemctl, gio et xdg-user-dir.
 

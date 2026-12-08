@@ -3,6 +3,8 @@ name = "tiroir"
 version = "2.0.0"
 edition = "2021"
 rust-version = "1.83"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ankister/tiroir"
 description = "Range automatiquement les fichiers des dossiers surveillés (GNOME)"
 publish = false
 

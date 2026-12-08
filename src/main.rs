@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Antoine
+
 //! Tiroir : range automatiquement les fichiers qui arrivent dans des dossiers
 //! surveillés. Un seul programme : sans option, il ouvre l'interface ; avec
 //! --direct, --demarrage, --manuel, --appliquer ou --retirer, il fait le

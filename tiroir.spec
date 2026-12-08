@@ -4,10 +4,10 @@ Release:        1
 Summary:        Automatically sorts files arriving in watched folders
 Summary(fr):    Range automatiquement les fichiers des dossiers surveillés
 
-# Tiroir : licence pas encore choisie. Le reste : bibliothèques Rust
-# (gtk-rs, serde, chrono…) incluses dans le programme.
+# Tiroir : GPL-3.0-or-later. Le reste : bibliothèques Rust (gtk-rs, serde,
+# chrono…) incluses dans le programme.
 URL:            https://github.com/ankister/tiroir
-License:        LicenseRef-proprietary AND MIT AND (MIT OR Apache-2.0) AND Unicode-3.0 AND (Unlicense OR MIT) AND Zlib
+License:        GPL-3.0-or-later AND MIT AND (MIT OR Apache-2.0) AND Unicode-3.0 AND (Unlicense OR MIT) AND Zlib
 Source0:        %{name}-%{version}.tar.gz
 # Bibliothèques Rust (crates) figées, pour construire sans accès réseau :
 #   cargo vendor --locked vendor && tar cJf tiroir-%%{version}-vendor.tar.xz vendor
@@ -94,6 +94,7 @@ cargo test --release --frozen --offline
 %systemd_user_preun tiroir.path tiroir-demarrage.service
 
 %files
+%license LICENSE
 %doc LISEZMOI.md DEVELOPPEMENT.md
 %{_bindir}/tiroir
 %{_userunitdir}/tiroir.path
@@ -111,6 +112,13 @@ cargo test --release --frozen --offline
   en passant de la version 1.1.
 - Interface : le choix « Garder les deux (numéroter) » n'est plus coupé, et
   la fenêtre d'une règle montre le dossier de destination en entier.
+- Une rafale de fichiers n'arrête plus la surveillance (StartLimitIntervalSec=0
+  sur tiroir.service, reset-failed à l'activation).
+- Les erreurs de systemctl --user sont signalées (--appliquer, application,
+  install.sh) au lieu d'être ignorées.
+
+* Tue Dec 08 2026 Antoine - 1.1-2
+- Licence : GPL-3.0-or-later (fichier LICENSE installé).
 
 * Tue Dec 08 2026 Antoine - 1.1-1
 - Rangeur devient Tiroir : nouveau nom, identifiant fr.antoine.Tiroir,
