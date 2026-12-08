@@ -13,6 +13,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 
 use tiroir::engine::{self, Config, Entry, Rule};
+use tiroir::update::{self, Release};
 
 const CONFLICT_CHOICES: [(&str, &str); 3] = [
     (engine::CONFLICT_NUMBER, "Garder les deux (numéroter)"),
@@ -371,6 +372,13 @@ struct MainWindow {
     rows_history: RefCell<Vec<gtk::Widget>>,
     /// Une seule écriture des unités systemd à la fois.
     apply_lock: Arc<Mutex<()>>,
+    // --- mises à jour
+    banner: adw::Banner,
+    update_auto_row: adw::SwitchRow,
+    update_row: adw::ActionRow,
+    update_button: gtk::Button,
+    release: RefCell<Option<Release>>,
+    update_busy: std::cell::Cell<bool>,
 }
 
 type Win = Rc<MainWindow>;
@@ -391,6 +399,9 @@ impl MainWindow {
         sort_button.set_tooltip_text(Some("Applique les règles « dès l'arrivée » tout de suite"));
         header.pack_end(&sort_button);
         view.add_top_bar(&header);
+        let banner = adw::Banner::new("");
+        banner.set_button_label(Some("Voir"));
+        view.add_top_bar(&banner);
 
         let page = adw::PreferencesPage::new();
 
@@ -424,6 +435,29 @@ impl MainWindow {
         g.add(&conflict_row);
         g.add(&trash_row);
         page.add(&g);
+
+        // --- Mises à jour
+        let g_update = adw::PreferencesGroup::builder()
+            .title("Mises à jour")
+            .build();
+        let update_auto_row = adw::SwitchRow::builder()
+            .title("Rechercher les mises à jour au lancement")
+            .subtitle("Demande à GitHub s'il existe une version plus récente. Rien n'est installé sans ton accord.")
+            .active(cfg.maj_auto)
+            .build();
+        let update_row = plain_row(
+            &format!(
+                "Version installée : {}",
+                update::display_version(update::CURRENT_VERSION)
+            ),
+            "",
+        );
+        let update_button = gtk::Button::with_label("Rechercher");
+        update_button.set_valign(gtk::Align::Center);
+        update_row.add_suffix(&update_button);
+        g_update.add(&update_auto_row);
+        g_update.add(&update_row);
+        page.add(&g_update);
 
         // --- Dossiers surveillés
         let g_folders = adw::PreferencesGroup::builder()
@@ -471,7 +505,25 @@ impl MainWindow {
             rows_rules: RefCell::new(vec![]),
             rows_history: RefCell::new(vec![]),
             apply_lock: Arc::new(Mutex::new(())),
+            banner,
+            update_auto_row,
+            update_row,
+            update_button,
+            release: RefCell::new(None),
+            update_busy: std::cell::Cell::new(false),
         });
+        {
+            let w = win.clone();
+            win.banner.connect_button_clicked(move |_| w.show_release());
+            let w = win.clone();
+            win.update_button
+                .connect_clicked(move |_| w.check_updates(true));
+            let w = win.clone();
+            win.update_auto_row.connect_active_notify(move |r| {
+                w.cfg.borrow_mut().maj_auto = r.is_active();
+                w.save(false);
+            });
+        }
 
         {
             let w = win.clone();
@@ -511,6 +563,9 @@ impl MainWindow {
         win.refresh_folders();
         win.refresh_rules();
         win.refresh_history();
+        if win.cfg.borrow().maj_auto {
+            win.check_updates(false);
+        }
 
         // Installation par paquet RPM : met en place la surveillance pour cet
         // utilisateur au premier lancement (et reprend une ancienne installation).
@@ -525,6 +580,175 @@ impl MainWindow {
             w.report_units(result.map(|r| r.map(|_| ())));
         });
         win
+    }
+
+    // ----- mises à jour
+    fn alert(&self, heading: &str, body: &str) {
+        let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+        dialog.add_response("ok", "Compris");
+        dialog.present(Some(&self.window));
+    }
+
+    /// Recherche une nouvelle version. En automatique (au lancement), rien ne
+    /// s'affiche sauf si une version est disponible.
+    fn check_updates(self: &Rc<Self>, manual: bool) {
+        if self.update_busy.get() {
+            return;
+        }
+        self.update_busy.set(true);
+        self.update_button.set_sensitive(false);
+        self.update_row.set_subtitle("Recherche en cours…");
+        let w = self.clone();
+        glib::spawn_future_local(async move {
+            let result = update::check().await;
+            w.update_busy.set(false);
+            w.update_button.set_sensitive(true);
+            match result {
+                Ok(update::Check::Available(release)) => {
+                    let v = release.version();
+                    w.update_row
+                        .set_subtitle(&format!("Version {v} disponible."));
+                    w.banner.set_title(&format!("Tiroir {v} est disponible."));
+                    w.banner.set_button_label(Some("Voir"));
+                    w.banner.set_revealed(true);
+                    *w.release.borrow_mut() = Some(release);
+                    if manual {
+                        w.show_release();
+                    }
+                }
+                Ok(update::Check::UpToDate) => {
+                    w.update_row.set_subtitle("Tiroir est à jour.");
+                    if manual {
+                        w.toast("Tiroir est à jour.");
+                    }
+                }
+                Ok(update::Check::NoRelease) => {
+                    w.update_row
+                        .set_subtitle("Aucune version publiée sur GitHub pour l'instant.");
+                }
+                Err(e) => {
+                    w.update_row.set_subtitle(&e);
+                    if manual {
+                        w.toast(&e);
+                    }
+                }
+            }
+        });
+    }
+
+    fn show_release(self: &Rc<Self>) {
+        let Some(release) = self.release.borrow().clone() else {
+            return;
+        };
+        let v = release.version();
+        let notes = update::plain_notes(release.body.as_deref().unwrap_or(""), 500);
+        let can_install = update::installed_by_rpm() && release.rpm_asset().is_some();
+        let mut body = format!(
+            "Version installée : {}\n\n{notes}",
+            update::display_version(update::CURRENT_VERSION)
+        );
+        if !update::installed_by_rpm() {
+            body.push_str(
+                "\n\nTiroir n'a pas été installé par le paquet RPM : récupère la nouvelle \
+                 version depuis sa page (ou relance install.sh après un git pull).",
+            );
+        } else if release.rpm_asset().is_none() {
+            body.push_str("\n\nCette version ne contient pas de paquet RPM pour cette machine.");
+        } else {
+            body.push_str(
+                "\n\nLe paquet sera téléchargé, vérifié (somme SHA-256) puis installé avec dnf ; \
+                 ton mot de passe sera demandé.",
+            );
+        }
+        let dialog =
+            adw::AlertDialog::new(Some(&format!("Tiroir {v} est disponible")), Some(&body));
+        dialog.add_response("later", "Plus tard");
+        dialog.add_response("page", "Voir sur GitHub");
+        if can_install {
+            dialog.add_response("install", "Installer");
+            dialog.set_response_appearance("install", adw::ResponseAppearance::Suggested);
+            dialog.set_default_response(Some("install"));
+        }
+        dialog.set_close_response("later");
+        let w = self.clone();
+        dialog.connect_response(None, move |_, answer| match answer {
+            "page" => {
+                gtk::UriLauncher::new(&release.html_url).launch(
+                    Some(&w.window),
+                    gio::Cancellable::NONE,
+                    |_| {},
+                );
+            }
+            "install" => w.install_release(release.clone()),
+            _ => {}
+        });
+        dialog.present(Some(&self.window));
+    }
+
+    fn install_release(self: &Rc<Self>, release: Release) {
+        if self.update_busy.replace(true) {
+            return;
+        }
+        let v = release.version();
+        self.banner
+            .set_title(&format!("Téléchargement de Tiroir {v}…"));
+        self.banner.set_button_label(None);
+        self.banner.set_revealed(true);
+        self.update_button.set_sensitive(false);
+        let w = self.clone();
+        glib::spawn_future_local(async move {
+            let result = async {
+                let rpm = update::download(&release).await?;
+                w.banner.set_title(&format!("Installation de Tiroir {v}…"));
+                update::install(&rpm).await
+            }
+            .await;
+            w.update_busy.set(false);
+            w.update_button.set_sensitive(true);
+            match result {
+                Ok(()) => {
+                    w.banner.set_revealed(false);
+                    w.update_row
+                        .set_subtitle(&format!("Tiroir {v} est installé."));
+                    let dialog = adw::AlertDialog::new(
+                        Some(&format!("Tiroir {v} est installé")),
+                        Some("Relance Tiroir pour utiliser la nouvelle version. Le rangement automatique utilise déjà la nouvelle version."),
+                    );
+                    dialog.add_response("later", "Plus tard");
+                    dialog.add_response("restart", "Relancer Tiroir");
+                    dialog.set_response_appearance("restart", adw::ResponseAppearance::Suggested);
+                    let w2 = w.clone();
+                    dialog.connect_response(None, move |_, answer| {
+                        if answer == "restart" {
+                            w2.restart();
+                        }
+                    });
+                    dialog.present(Some(&w.window));
+                }
+                Err(e) => {
+                    w.banner.set_title(&format!("Tiroir {v} est disponible."));
+                    w.banner.set_button_label(Some("Voir"));
+                    w.alert("Mise à jour non installée", &e);
+                }
+            }
+        });
+    }
+
+    /// Relance l'application : un petit shell attend que celle-ci soit fermée.
+    fn restart(&self) {
+        let spawned = gio::Subprocess::newv(
+            &[
+                std::ffi::OsStr::new("sh"),
+                std::ffi::OsStr::new("-c"),
+                std::ffi::OsStr::new("sleep 1; exec /usr/bin/tiroir"),
+            ],
+            gio::SubprocessFlags::NONE,
+        );
+        if spawned.is_ok() {
+            if let Some(app) = self.window.application() {
+                app.quit();
+            }
+        }
     }
 
     /// Signale un échec de systemctl dans une boîte de dialogue (le texte peut être long).

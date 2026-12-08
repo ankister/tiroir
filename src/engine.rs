@@ -311,6 +311,9 @@ pub struct Config {
     pub dossiers: Vec<String>,
     #[serde(default)]
     pub regles: Vec<Rule>,
+    /// Rechercher une nouvelle version sur GitHub au lancement de l'application.
+    #[serde(default = "d_true")]
+    pub maj_auto: bool,
     #[serde(flatten)]
     pub autres: Map<String, Value>,
 }
@@ -352,6 +355,7 @@ pub fn default_config() -> Config {
         delai: d_delay(),
         conflit: CONFLICT_NUMBER.into(),
         corbeille: true,
+        maj_auto: true,
         dossiers: vec![dl.clone(), desktop],
         regles: vec![
             Rule {

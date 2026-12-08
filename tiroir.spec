@@ -1,5 +1,5 @@
 Name:           tiroir
-Version:        2.0
+Version:        2.1
 Release:        1
 Summary:        Automatically sorts files arriving in watched folders
 Summary(fr):    Range automatiquement les fichiers des dossiers surveillés
@@ -18,6 +18,7 @@ BuildRequires:  rust >= 1.83
 BuildRequires:  gcc
 BuildRequires:  pkgconfig(gtk4) >= 4.10
 BuildRequires:  pkgconfig(libadwaita-1) >= 1.5
+BuildRequires:  pkgconfig(libsoup-3.0)
 BuildRequires:  systemd-rpm-macros
 BuildRequires:  desktop-file-utils
 BuildRequires:  libappstream-glib
@@ -29,6 +30,9 @@ Requires:       /usr/bin/gio
 Requires:       xdg-user-dirs
 Requires:       systemd
 Requires:       hicolor-icon-theme
+# Mise à jour depuis GitHub : HTTPS (glib-networking), installation par pkexec + dnf
+Requires:       glib-networking
+Recommends:     /usr/bin/pkexec
 
 # L'application s'appelait Rangeur : Tiroir remplace le paquet rangeur
 Provides:       rangeur = %{version}-%{release}
@@ -105,6 +109,11 @@ cargo test --release --frozen --offline
 %{_metainfodir}/fr.antoine.Tiroir.metainfo.xml
 
 %changelog
+* Tue Dec 08 2026 Antoine - 2.1-1
+- Mise à jour depuis GitHub : Tiroir cherche une nouvelle release au
+  lancement (désactivable) ou à la demande, télécharge le RPM, vérifie sa
+  somme SHA-256 et l'installe avec dnf après accord (pkexec).
+
 * Tue Dec 08 2026 Antoine - 2.0-1
 - Tiroir réécrit en Rust (gtk4-rs, libadwaita-rs) : un seul programme,
   /usr/bin/tiroir, pour l'interface et le rangement. Python n'est plus requis.

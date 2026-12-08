@@ -108,6 +108,17 @@ Fichiers cachés, liens symboliques, sous-dossiers, fichiers vides (Firefox cré
 - Interface : le choix en cas de conflit s'affiche sous son titre (il était coupé en « Garder les deux (numérot… ») ; la fenêtre d'une règle prend sa hauteur naturelle (680 px fixes coupaient la ligne « Dossier de destination »).
 - Petits écarts volontaires : un fichier de configuration illisible affiche un message dans une fenêtre au lieu de faire planter l'application ; une erreur d'enregistrement s'affiche dans un toast ; « Remettre à sa place » ne bloque plus l'interface pendant un rangement.
 
+## Mise à jour depuis GitHub (2.1)
+
+- `src/update.rs` : `GET https://api.github.com/repos/ankister/tiroir/releases/latest` avec libsoup 3 (bibliothèque HTTP de GNOME, certificats du système via glib-networking, proxy du système respecté). 404 = aucune release publiée.
+- Version comparée chiffre par chiffre (`v2.1` > `2.0.0`). Les pré-versions ne sont pas proposées (`/releases/latest` les exclut).
+- Paquet choisi : `tiroir-*.<arch>.rpm` de la release. Somme SHA-256 attendue : le champ `digest` que GitHub calcule pour chaque fichier joint, sinon un fichier `SHA256SUMS` joint à la release ; sans l'un ou l'autre, l'installation est refusée. Le fichier va dans `~/.cache/tiroir/`.
+- Installation : `pkexec dnf install -y <fichier>` (fenêtre de mot de passe de polkit). Codes 126/127 de pkexec = annulé. Proposé seulement si Tiroir tourne depuis `/usr/bin/tiroir` ; sinon (install.sh, cargo run) la boîte propose la page de la release.
+- Réglage `maj_auto` dans `config.json` (vrai par défaut) : recherche au lancement. Rien ne tourne en arrière-plan ensuite. Hors ligne : message dans la ligne « Version installée », pas de fenêtre.
+- `TIROIR_UPDATE_URL` remplace l'adresse de l'API, pour les tests seulement.
+- **Limites** : ce n'est pas l'usage habituel de Fedora (les mises à jour passent normalement par un dépôt dnf, que GNOME Logiciels et `dnf upgrade` suivent). Le paquet n'est pas signé : la somme SHA-256 prouve que le fichier est celui joint à la release, pas qui l'a publié ; un compte GitHub compromis pourrait publier un paquet piégé. Un dépôt COPR signé serait plus propre à terme.
+- Tests : unitaires (versions, choix du paquet, sommes, notes), et sous Xvfb avec un faux serveur : bandeau, boîte de dialogue, téléchargement, somme fausse refusée, pkexec annulé, relance, réseau coupé, réglage coupé. Téléchargement réel du RPM de la release v2.0 depuis GitHub, somme vérifiée. Non testé : vraie installation par pkexec + dnf sur Fedora.
+
 ## Bugs corrigés en 2.0
 
 - **Rafale de fichiers** : chaque fichier rangé relance `tiroir.service` une fois de plus (le déplacement modifie le dossier surveillé). Au-delà de la limite de démarrages par défaut de systemd (5 en 10 s), le service refusait de démarrer et, d'après `systemd.path(5)`, cette erreur se propage à `tiroir.path`, qui arrête de surveiller jusqu'à la session suivante. Correction : `StartLimitIntervalSec=0` dans `tiroir.service` (paquet et unités générées), et `reset-failed` avant de relancer la surveillance. La limite propre aux unités `.path` (200 déclenchements en 2 s) est gardée comme garde-fou contre une boucle. Pas encore vérifié sur un vrai Fedora.

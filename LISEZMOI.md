@@ -5,7 +5,7 @@ Petite application GNOME qui range automatiquement les fichiers qui arrivent dan
 ## Installation par paquet RPM (Fedora, conseillé)
 
 ```bash
-sudo dnf install ./tiroir-2.0-1.x86_64.rpm
+sudo dnf install ./tiroir-2.1-1.x86_64.rpm
 ```
 
 dnf installe aussi ce qui manque (GTK 4, libadwaita). Ouvre ensuite **Tiroir** une première fois depuis le menu des applications : c'est ce premier lancement qui active la surveillance pour ton compte.
@@ -47,6 +47,7 @@ L'installation désactive l'ancien script `rangement.sh` (ses services systemd) 
 - **Quand** : dès l'arrivée du fichier, ou seulement au démarrage (à l'ouverture de session). Un fichier dont la règle est « au démarrage » reste en place jusque-là.
 - **Historique** : les 30 derniers fichiers traités ; un déplacement peut être annulé. Le fichier remis à sa place n'est plus rangé automatiquement.
 - **Ranger maintenant** applique tout de suite les règles « dès l'arrivée ».
+- **Mises à jour** : Tiroir regarde sur GitHub s'il existe une version plus récente (au lancement, ou avec « Rechercher »). Avec ton accord, il télécharge le paquet, vérifie qu'il n'est pas abîmé et l'installe (ton mot de passe est demandé). Tu peux couper la recherche automatique.
 
 Le rangement passe par systemd : il continue même quand l'application est fermée.
 
