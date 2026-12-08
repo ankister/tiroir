@@ -1,6 +1,9 @@
 [Unit]
 Description=Tiroir - rangement des nouveaux fichiers
+# Pas de limite de démarrages : une rafale de fichiers ne doit pas
+# arrêter la surveillance (tiroir.path échoue avec le service).
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /usr/share/tiroir/tiroir_engine.py --direct
+ExecStart=/usr/bin/tiroir --direct

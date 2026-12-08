@@ -21,6 +21,11 @@
   <launchable type="desktop-id">fr.antoine.Tiroir.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.0" date="2026-12-08">
+      <description>
+        <p>Tiroir est réécrit en Rust. Mêmes fonctions et mêmes réglages : rien à refaire.</p>
+      </description>
+    </release>
     <release version="1.1" date="2026-12-08">
       <description>
         <p>Rangeur devient Tiroir. Les règles et l’historique de Rangeur sont repris automatiquement.</p>

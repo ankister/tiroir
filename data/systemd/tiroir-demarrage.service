@@ -3,7 +3,7 @@ Description=Tiroir - rangement et règles de démarrage
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /usr/share/tiroir/tiroir_engine.py --demarrage
+ExecStart=/usr/bin/tiroir --demarrage
 
 [Install]
 WantedBy=default.target
