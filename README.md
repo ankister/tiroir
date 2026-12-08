@@ -19,7 +19,7 @@ Tiroir surveille des dossiers de ton choix (Téléchargements, Bureau…) et ran
 
 Le rangement passe par des unités **systemd utilisateur** : il continue quand l'application est fermée. L'application ne sert qu'à régler les règles et à consulter l'historique.
 
-Tiroir s'appelait **Rangeur** jusqu'à la version 1.0. La version 1.1 reprend automatiquement les règles et l'historique de Rangeur. Depuis la version 2.0, Tiroir est écrit en Rust (il l'était en Python) ; les règles, l'historique et les services systemd des versions précédentes sont repris tels quels.
+Tiroir s'appelait **Rangeur** jusqu'à la version 1.0. La version 1.1 reprend automatiquement les règles et l'historique de Rangeur. Depuis la version 0.2, Tiroir est écrit en Rust (il l'était en Python) ; les règles, l'historique et les services systemd des versions précédentes sont repris tels quels.
 
 ## Fonctionnalités
 
@@ -31,6 +31,7 @@ Tiroir s'appelait **Rangeur** jusqu'à la version 1.0. La version 1.1 reprend au
 - **Conflits de nom** : garder les deux (`facture (1).pdf`), remplacer l'ancien, ou laisser le nouveau en place.
 - **Historique** des 30 derniers fichiers traités ; un déplacement peut être annulé, et le fichier remis à sa place n'est plus rangé automatiquement.
 - **Ranger maintenant** applique tout de suite les règles « dès l'arrivée ».
+- **Mises à jour** : au lancement (désactivable) ou avec le bouton « Rechercher », Tiroir demande à GitHub s'il existe une version plus récente. Si oui, un bandeau le signale ; « Installer » télécharge le paquet RPM de la release, vérifie sa somme SHA-256 et l'installe avec `dnf` après ta demande de mot de passe. Rien n'est installé sans ton accord.
 - Fichiers jamais touchés : fichiers cachés, liens symboliques, fichiers vides (début de téléchargement), fichiers temporaires `.part`, `.crdownload`, `.tmp`, `.download`, `.partial`, `.!qb`, `.opdownload`.
 
 <table>
@@ -47,7 +48,7 @@ Il faut GTK 4 et libadwaita 1.5 ou plus récent, présents par défaut sur Fedor
 ### Par paquet RPM (conseillé)
 
 ```bash
-sudo dnf install ./tiroir-2.0-1.x86_64.rpm
+sudo dnf install ./tiroir-0.2-1.x86_64.rpm
 ```
 
 dnf installe aussi ce qui manque. Ouvre ensuite **Tiroir** une première fois depuis le menu des applications : c'est ce premier lancement qui active la surveillance pour ton compte.
@@ -57,11 +58,11 @@ Le paquet n'est pas signé : `dnf` affiche un avertissement, et `rpm -i` le refu
 Pour construire le RPM toi-même depuis ce dépôt :
 
 ```bash
-sudo dnf install rpm-build cargo rust gtk4-devel libadwaita-devel systemd-rpm-macros desktop-file-utils libappstream-glib
+sudo dnf install rpm-build cargo rust gtk4-devel libadwaita-devel libsoup3-devel systemd-rpm-macros desktop-file-utils libappstream-glib
 mkdir -p ~/rpmbuild/SOURCES
-git archive --prefix=tiroir-2.0/ -o ~/rpmbuild/SOURCES/tiroir-2.0.tar.gz HEAD
+git archive --prefix=tiroir-0.2/ -o ~/rpmbuild/SOURCES/tiroir-0.2.tar.gz HEAD
 # bibliothèques Rust figées, pour que rpmbuild n'ait pas besoin du réseau
-cargo vendor --locked vendor && tar cJf ~/rpmbuild/SOURCES/tiroir-2.0-vendor.tar.xz vendor && rm -r vendor
+cargo vendor --locked vendor && tar cJf ~/rpmbuild/SOURCES/tiroir-0.2-vendor.tar.xz vendor && rm -r vendor
 rpmbuild -ba tiroir.spec
 # Le paquet est dans ~/rpmbuild/RPMS/x86_64/
 ```
