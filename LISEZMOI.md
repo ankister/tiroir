@@ -5,7 +5,7 @@ Petite application GNOME qui range automatiquement les fichiers qui arrivent dan
 ## Installation par paquet RPM (Fedora, conseillé)
 
 ```bash
-sudo dnf install ./tiroir-1.1-1.noarch.rpm
+sudo dnf install ./tiroir-1.1-2.noarch.rpm
 ```
 
 dnf installe aussi ce qui manque (GTK 4, libadwaita, PyGObject). Ouvre ensuite **Tiroir** une première fois depuis le menu des applications : c'est ce premier lancement qui active la surveillance pour ton compte.

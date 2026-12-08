@@ -1,10 +1,10 @@
 Name:           tiroir
 Version:        1.1
-Release:        1
+Release:        2
 Summary:        Automatically sorts files arriving in watched folders
 Summary(fr):    Range automatiquement les fichiers des dossiers surveillés
 
-License:        LicenseRef-proprietary
+License:        GPL-3.0-or-later
 Source0:        %{name}-%{version}.tar.gz
 
 BuildArch:      noarch
@@ -81,6 +81,7 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/fr.antoine.Tir
 %systemd_user_preun tiroir.path tiroir-demarrage.service
 
 %files
+%license LICENSE
 %doc LISEZMOI.md DEVELOPPEMENT.md
 %{_bindir}/tiroir
 %{_datadir}/%{name}/
@@ -92,6 +93,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/fr.antoine.Tir
 %{_metainfodir}/fr.antoine.Tiroir.metainfo.xml
 
 %changelog
+* Tue Dec 08 2026 Antoine - 1.1-2
+- Licence : GPL-3.0-or-later (fichier LICENSE installé).
+
 * Tue Dec 08 2026 Antoine - 1.1-1
 - Rangeur devient Tiroir : nouveau nom, identifiant fr.antoine.Tiroir,
   commande tiroir, unités tiroir.*, dossiers ~/.config/tiroir et

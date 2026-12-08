@@ -47,7 +47,7 @@ Il faut GTK 4, libadwaita 1.5 ou plus récent et PyGObject, présents par défau
 ### Par paquet RPM (conseillé)
 
 ```bash
-sudo dnf install ./tiroir-1.1-1.noarch.rpm
+sudo dnf install ./tiroir-1.1-2.noarch.rpm
 ```
 
 dnf installe aussi ce qui manque. Ouvre ensuite **Tiroir** une première fois depuis le menu des applications : c'est ce premier lancement qui active la surveillance pour ton compte.
@@ -140,3 +140,7 @@ Dans tous les cas, les fichiers déjà rangés ne bougent pas.
 Le moteur (`tiroir_engine.py`) ne dépend pas de GTK ; l'interface (`app.py`) ne fait qu'éditer la configuration et (ré)écrire les unités systemd. Les détails d'architecture, les choix faits et ce qui reste à tester sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
 
 Les captures d'écran ont été prises avec libadwaita 1.5 et la police Cantarell, en thème clair ; l'apparence peut légèrement différer selon la version de GNOME.
+
+## Licence
+
+Tiroir est un logiciel libre, distribué sous licence [GNU GPL version 3 ou ultérieure](LICENSE) (`GPL-3.0-or-later`).
