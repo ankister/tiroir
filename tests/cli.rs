@@ -47,6 +47,16 @@ impl Sandbox {
     }
 
     fn run(&self, args: &[&str], extra_env: &[(&str, &Path)]) -> String {
+        let out = self.command(args, extra_env).output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    }
+
+    fn command(&self, args: &[&str], extra_env: &[(&str, &Path)]) -> Command {
         let mut cmd = Command::new(BIN);
         cmd.args(args)
             .env_clear()
@@ -56,13 +66,7 @@ impl Sandbox {
         for (k, v) in extra_env {
             cmd.env(k, v);
         }
-        let out = cmd.output().unwrap();
-        assert!(
-            out.status.success(),
-            "{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        String::from_utf8(out.stdout).unwrap()
+        cmd
     }
 
     fn put(&self, rel: &str, content: &str) {
@@ -212,9 +216,11 @@ fn package_mode_writes_only_the_dropin() {
         )
     );
     assert!(!s.has(".config/systemd/user/tiroir.service"));
-    assert!(s
-        .log()
-        .contains("--user enable tiroir.path\n--user restart tiroir.path\n"));
+    assert!(s.log().contains(
+        "--user daemon-reload\n--user reset-failed tiroir.path tiroir.service\n\
+         --user enable tiroir-demarrage.service\n--user enable tiroir.path\n\
+         --user restart tiroir.path\n"
+    ));
 
     s.run(&["--retirer"], &[("TIROIR_SYSTEM_UNIT_DIR", &system)]);
     assert!(!s.has(".config/systemd/user/tiroir.path.d"));
@@ -240,4 +246,26 @@ fn script_mode_generates_units_pointing_to_the_program() {
         service.contains(&format!("ExecStart=\"{}\" --direct\n", exe.display())),
         "{service}"
     );
+    // une rafale de fichiers ne doit pas faire tomber la surveillance
+    assert!(service.contains("\nStartLimitIntervalSec=0\n"), "{service}");
+}
+
+#[test]
+fn systemctl_errors_are_reported() {
+    let s = Sandbox::new();
+    script(
+        &s.bin.join("systemctl"),
+        "[ \"$2\" = enable ] && { echo 'Failed to connect to bus' >&2; exit 1; }; exit 0",
+    );
+    let out = s.command(&["--appliquer"], &[]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains(
+            "systemctl --user enable tiroir-demarrage.service a échoué : Failed to connect to bus"
+        ),
+        "{err}"
+    );
+    // les règles sont tout de même écrites
+    assert!(s.has(".config/tiroir/config.json"));
 }

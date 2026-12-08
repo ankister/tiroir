@@ -53,11 +53,16 @@ ENTREE
 if [ -e "$UNITS/rangement.path" ] || [ -e "$UNITS/rangement-demarrage.service" ]; then
     echo "Désactivation de l'ancien script de rangement..."
     systemctl --user disable --now rangement.path rangement-demarrage.service rangement.service \
-        >/dev/null 2>&1 || true
+        >/dev/null || echo "Attention : l'ancien script n'a pas pu être désactivé (voir le message ci-dessus)."
 fi
 
 echo "Activation du rangement automatique..."
-"$DEST/tiroir" --appliquer
+if ! "$DEST/tiroir" --appliquer; then
+    echo
+    echo "Tiroir est copié, mais la surveillance n'a pas pu être activée (message ci-dessus)."
+    echo "Vérifie que tu lances ce script depuis ta session graphique, puis relance-le."
+    exit 1
+fi
 
 update-desktop-database "$APPS" >/dev/null 2>&1 || true
 gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true

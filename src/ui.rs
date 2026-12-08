@@ -512,13 +512,35 @@ impl MainWindow {
         // Installation par paquet RPM : met en place la surveillance pour cet
         // utilisateur au premier lancement (et reprend une ancienne installation).
         let lock = win.apply_lock.clone();
-        gio::spawn_blocking(move || {
-            let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-            if let Err(e) = engine::ensure_units() {
-                eprintln!("Mise en place de la surveillance impossible : {e}");
-            }
+        let w = win.clone();
+        glib::spawn_future_local(async move {
+            let result = gio::spawn_blocking(move || {
+                let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                engine::ensure_units().map_err(|e| e.to_string())
+            })
+            .await;
+            w.report_units(result.map(|r| r.map(|_| ())));
         });
         win
+    }
+
+    /// Signale un échec de systemctl dans une boîte de dialogue (le texte peut être long).
+    fn report_units(&self, result: Result<Result<(), String>, Box<dyn std::any::Any + Send>>) {
+        let message = match result {
+            Ok(Ok(())) => return,
+            Ok(Err(e)) => e,
+            Err(_) => "La mise en place de la surveillance s'est arrêtée.".to_string(),
+        };
+        eprintln!("{message}");
+        let dialog = adw::AlertDialog::new(
+            Some("Rangement automatique indisponible"),
+            Some(&format!(
+                "{message}\n\nLes règles sont enregistrées, mais les fichiers ne seront pas \
+                 rangés automatiquement. « Ranger maintenant » fonctionne toujours."
+            )),
+        );
+        dialog.add_response("ok", "Compris");
+        dialog.present(Some(&self.window));
     }
 
     // ----- utilitaires
@@ -541,7 +563,7 @@ impl MainWindow {
         rows.borrow_mut().push(row.clone().upcast());
     }
 
-    fn save(&self, apply_units: bool) {
+    fn save(self: &Rc<Self>, apply_units: bool) {
         let cfg = self.cfg.borrow().clone();
         if let Err(e) = engine::save_config(&cfg) {
             self.toast(&format!("Enregistrement impossible : {e}"));
@@ -549,17 +571,20 @@ impl MainWindow {
         }
         if apply_units {
             let lock = self.apply_lock.clone();
-            gio::spawn_blocking(move || {
-                let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-                if let Err(e) = engine::apply_units(Some(&cfg)) {
-                    eprintln!("Écriture des unités systemd impossible : {e}");
-                }
+            let w = self.clone();
+            glib::spawn_future_local(async move {
+                let result = gio::spawn_blocking(move || {
+                    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    engine::apply_units(Some(&cfg)).map_err(|e| e.to_string())
+                })
+                .await;
+                w.report_units(result);
             });
         }
     }
 
     // ----- réglages généraux
-    fn general_changed(&self) {
+    fn general_changed(self: &Rc<Self>) {
         let changed = {
             let mut cfg = self.cfg.borrow_mut();
             let was_active = cfg.actif;
@@ -680,7 +705,7 @@ impl MainWindow {
         }
     }
 
-    fn toggle_rule(&self, index: usize, active: bool) {
+    fn toggle_rule(self: &Rc<Self>, index: usize, active: bool) {
         if let Some(r) = self.cfg.borrow_mut().regles.get_mut(index) {
             r.active = active;
         }

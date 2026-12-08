@@ -942,7 +942,10 @@ pub fn write_units(cfg: &Config) -> io::Result<()> {
     fs::write(
         units.join("tiroir.service"),
         format!(
-            "[Unit]\nDescription=Tiroir - rangement des nouveaux fichiers\n\n\
+            "[Unit]\nDescription=Tiroir - rangement des nouveaux fichiers\n\
+             # Pas de limite de démarrages : une rafale de fichiers ne doit pas\n\
+             # arrêter la surveillance (tiroir.path échoue avec le service).\n\
+             StartLimitIntervalSec=0\n\n\
              [Service]\nType=oneshot\nExecStart=\"{engine}\" --direct\n"
         ),
     )?;
@@ -964,7 +967,8 @@ pub fn write_units(cfg: &Config) -> io::Result<()> {
     )
 }
 
-/// systemctl --user, sans tenir compte du résultat (comme la version Python).
+/// systemctl --user, sans tenir compte du résultat : pour les nettoyages
+/// (anciennes unités qui peuvent ne plus exister).
 fn systemctl(args: &[&str]) {
     let _ = Command::new("systemctl")
         .arg("--user")
@@ -975,7 +979,29 @@ fn systemctl(args: &[&str]) {
         .status();
 }
 
+/// systemctl --user dont l'échec doit être signalé.
+fn systemctl_checked(args: &[&str]) -> Result<(), Error> {
+    let cmd = format!("systemctl --user {}", args.join(" "));
+    let out = Command::new("systemctl")
+        .arg("--user")
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .output()
+        .map_err(|e| Error(format!("{cmd} : {e}")))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let msg = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    Err(Error(if msg.is_empty() {
+        format!("{cmd} a échoué ({})", out.status)
+    } else {
+        format!("{cmd} a échoué : {msg}")
+    }))
+}
+
 /// Écrit les unités et active ou coupe la surveillance selon la configuration.
+/// Toutes les commandes systemctl sont lancées ; la première erreur est renvoyée.
 pub fn apply_units(cfg: Option<&Config>) -> Result<(), Error> {
     let loaded;
     let cfg = match cfg {
@@ -986,16 +1012,40 @@ pub fn apply_units(cfg: Option<&Config>) -> Result<(), Error> {
         }
     };
     write_units(cfg)?;
-    systemctl(&["daemon-reload"]);
-    if cfg.actif && !cfg.dossiers.is_empty() {
-        systemctl(&["enable", "tiroir-demarrage.service"]);
-        systemctl(&["enable", "tiroir.path"]);
-        systemctl(&["restart", "tiroir.path"]); // prend en compte les nouveaux dossiers
+    let steps: &[&[&str]] = if cfg.actif && !cfg.dossiers.is_empty() {
+        &[
+            &["daemon-reload"],
+            // une surveillance arrêtée en échec (ancienne limite de démarrages) repart
+            &["reset-failed", "tiroir.path", "tiroir.service"],
+            &["enable", "tiroir-demarrage.service"],
+            &["enable", "tiroir.path"],
+            &["restart", "tiroir.path"], // prend en compte les nouveaux dossiers
+        ]
     } else {
-        systemctl(&["disable", "--now", "tiroir.path"]);
-        systemctl(&["disable", "tiroir-demarrage.service"]);
+        &[
+            &["daemon-reload"],
+            &["disable", "--now", "tiroir.path"],
+            &["disable", "tiroir-demarrage.service"],
+        ]
+    };
+    let mut first_error = None;
+    for args in steps {
+        // reset-failed échoue quand il n'y a rien à remettre à zéro : sans importance
+        if args[0] == "reset-failed" {
+            systemctl(args);
+            continue;
+        }
+        if let Err(e) = systemctl_checked(args) {
+            eprintln!("Tiroir : {e}");
+            first_error.get_or_insert(e);
+        }
     }
-    Ok(())
+    match first_error {
+        Some(e) => Err(Error(format!(
+            "La surveillance n'a pas pu être mise en place. {e}"
+        ))),
+        None => Ok(()),
+    }
 }
 
 fn written_by_tiroir(path: &Path, marker: &str) -> bool {
