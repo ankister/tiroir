@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tiroir
+Comment=Range automatiquement tes téléchargements selon tes règles
+Exec=tiroir
+Icon=fr.antoine.Tiroir
+Terminal=false
+Categories=Utility;GTK;FileTools;
+Keywords=ranger;trier;téléchargements;fichiers;dossiers;
+StartupNotify=true

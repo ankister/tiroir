@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Construction RPM (les paquets se publient dans les Releases, pas dans le dépôt)
+*.rpm
+*.tar.gz
+rpmbuild/
+results/
+
+# Éditeurs et système
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store

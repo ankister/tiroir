@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>fr.antoine.Tiroir</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>Tiroir</name>
+  <summary>Range automatiquement tes fichiers selon tes règles</summary>
+  <developer id="fr.antoine">
+    <name>Antoine</name>
+  </developer>
+  <description>
+    <p>
+      Tiroir surveille les dossiers de ton choix (Téléchargements, Bureau…) et
+      déplace ou supprime les fichiers qui y arrivent, selon des règles par extension
+      ou par début de nom. Le rangement continue même quand l’application est fermée.
+    </p>
+  </description>
+  <replaces>
+    <id>fr.antoine.Rangeur</id>
+  </replaces>
+  <launchable type="desktop-id">fr.antoine.Tiroir.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.1" date="2026-12-08">
+      <description>
+        <p>Rangeur devient Tiroir. Les règles et l’historique de Rangeur sont repris automatiquement.</p>
+      </description>
+    </release>
+    <release version="1.0" date="2026-12-08"/>
+  </releases>
+</component>

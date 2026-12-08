@@ -1,0 +1,6 @@
+[Unit]
+Description=Tiroir - rangement des nouveaux fichiers
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/share/tiroir/tiroir_engine.py --direct

@@ -1,0 +1,10 @@
+# Les dossiers surveillés (lignes PathChanged=) sont écrits par l'application,
+# pour chaque utilisateur, dans ~/.config/systemd/user/tiroir.path.d/dossiers.conf
+[Unit]
+Description=Tiroir - surveillance des dossiers
+
+[Path]
+Unit=tiroir.service
+
+[Install]
+WantedBy=default.target
