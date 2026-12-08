@@ -6,7 +6,7 @@
 
 <p align="center">
   Range automatiquement les fichiers qui arrivent dans tes dossiers, selon tes propres règles.<br>
-  Petite application GNOME (GTK 4 / libadwaita) pour Fedora Workstation.
+  Petite application GNOME (GTK 4 / libadwaita, écrite en Rust) pour Fedora Workstation.
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@ Tiroir surveille des dossiers de ton choix (Téléchargements, Bureau…) et ran
 
 Le rangement passe par des unités **systemd utilisateur** : il continue quand l'application est fermée. L'application ne sert qu'à régler les règles et à consulter l'historique.
 
-Tiroir s'appelait **Rangeur** jusqu'à la version 1.0. La version 1.1 reprend automatiquement les règles et l'historique de Rangeur.
+Tiroir s'appelait **Rangeur** jusqu'à la version 1.0. La version 1.1 reprend automatiquement les règles et l'historique de Rangeur. Depuis la version 2.0, Tiroir est écrit en Rust (il l'était en Python) ; les règles, l'historique et les services systemd des versions précédentes sont repris tels quels.
 
 ## Fonctionnalités
 
@@ -42,32 +42,35 @@ Tiroir s'appelait **Rangeur** jusqu'à la version 1.0. La version 1.1 reprend au
 
 ## Installation
 
-Il faut GTK 4, libadwaita 1.5 ou plus récent et PyGObject, présents par défaut sur Fedora Workstation.
+Il faut GTK 4 et libadwaita 1.5 ou plus récent, présents par défaut sur Fedora Workstation.
 
 ### Par paquet RPM (conseillé)
 
 ```bash
-sudo dnf install ./tiroir-1.1-1.noarch.rpm
+sudo dnf install ./tiroir-2.0-1.x86_64.rpm
 ```
 
 dnf installe aussi ce qui manque. Ouvre ensuite **Tiroir** une première fois depuis le menu des applications : c'est ce premier lancement qui active la surveillance pour ton compte.
 
 Le paquet n'est pas signé : `dnf` affiche un avertissement, et `rpm -i` le refuse sur les Fedora récentes. Passe par `dnf install`.
 
-Pour construire le RPM toi-même depuis ce dépôt (paquets `rpm-build`, `python3-devel`, `systemd-rpm-macros`, `desktop-file-utils` et `libappstream-glib` requis) :
+Pour construire le RPM toi-même depuis ce dépôt :
 
 ```bash
+sudo dnf install rpm-build cargo rust gtk4-devel libadwaita-devel systemd-rpm-macros desktop-file-utils libappstream-glib
 mkdir -p ~/rpmbuild/SOURCES
-git archive --prefix=tiroir-1.1/ -o ~/rpmbuild/SOURCES/tiroir-1.1.tar.gz HEAD
+git archive --prefix=tiroir-2.0/ -o ~/rpmbuild/SOURCES/tiroir-2.0.tar.gz HEAD
+# bibliothèques Rust figées, pour que rpmbuild n'ait pas besoin du réseau
+cargo vendor --locked vendor && tar cJf ~/rpmbuild/SOURCES/tiroir-2.0-vendor.tar.xz vendor && rm -r vendor
 rpmbuild -ba tiroir.spec
-# Le paquet est dans ~/rpmbuild/RPMS/noarch/
+# Le paquet est dans ~/rpmbuild/RPMS/x86_64/
 ```
 
 **Tu avais Rangeur ?** Le paquet `tiroir` remplace le paquet `rangeur`. Au premier lancement, Tiroir déplace `~/.config/rangeur` et `~/.local/state/rangeur` vers `~/.config/tiroir` et `~/.local/state/tiroir`, puis coupe et retire les services `rangeur.*`. Ouvre Tiroir juste après l'installation : entre les deux, la surveillance ne tourne pas.
 
 ### Par script, sans paquet
 
-Installation pour ton seul compte, sans `sudo`, dans `~/.local` :
+Installation pour ton seul compte, dans `~/.local`. Le script compile Tiroir : il faut Rust et les fichiers de développement de GTK 4 et libadwaita (`sudo dnf install cargo gtk4-devel libadwaita-devel`).
 
 ```bash
 git clone https://github.com/ankister/tiroir.git
@@ -75,7 +78,7 @@ cd tiroir
 bash install.sh
 ```
 
-Ouvre ensuite **Tiroir** depuis le menu des applications. Si le script signale qu'il manque GTK 4 ou libadwaita, installe-les avec la commande qu'il affiche (`sudo dnf install python3-gobject gtk4 libadwaita`) puis relance-le.
+Ouvre ensuite **Tiroir** depuis le menu des applications. Si le script signale qu'il manque quelque chose, installe-le avec la commande qu'il affiche puis relance-le.
 
 Le script coupe aussi les services de l'ancien script `rangement.sh` s'ils existent, pour éviter deux rangements en même temps. Si tu installes le RPM par la suite, Tiroir retire tout seul la copie faite par `install.sh` à son premier lancement, en gardant tes règles.
 
@@ -97,7 +100,7 @@ tiroir --demarrage   # applique toutes les règles, y compris « au démarrage �
 tiroir --retirer     # coupe la surveillance pour ton compte (règles gardées)
 ```
 
-Ces options existent avec l'installation RPM. Avec `install.sh`, appelle le moteur directement : `python3 ~/.local/share/tiroir/tiroir_engine.py --manuel`.
+Avec `install.sh`, la commande est `~/.local/bin/tiroir` (ajoute `~/.local/bin` à ton `PATH` si besoin).
 
 ## Emplacements des fichiers
 
@@ -105,7 +108,7 @@ Ces options existent avec l'installation RPM. Avec `install.sh`, appelle le mote
 |---|---|
 | Règles et réglages | `~/.config/tiroir/config.json` |
 | Historique | `~/.local/state/tiroir/historique.jsonl` (500 entrées au plus) |
-| Programme | `/usr/share/tiroir/` (RPM) ou `~/.local/share/tiroir/` (script) |
+| Programme | `/usr/bin/tiroir` (RPM) ou `~/.local/share/tiroir/tiroir` (script) |
 | Commande | `/usr/bin/tiroir` (RPM) ou `~/.local/bin/tiroir` (script) |
 | Services systemd | `/usr/lib/systemd/user/tiroir.*` et `~/.config/systemd/user/tiroir.path.d/dossiers.conf` (RPM), ou `~/.config/systemd/user/tiroir.*` (script) |
 
@@ -137,6 +140,12 @@ Dans tous les cas, les fichiers déjà rangés ne bougent pas.
 
 ## Développement
 
-Le moteur (`tiroir_engine.py`) ne dépend pas de GTK ; l'interface (`app.py`) ne fait qu'éditer la configuration et (ré)écrire les unités systemd. Les détails d'architecture, les choix faits et ce qui reste à tester sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
+Un seul programme Rust : le moteur (`src/engine.rs`) ne dépend pas de GTK ; l'interface (`src/ui.rs`) ne fait qu'éditer la configuration et (ré)écrire les unités systemd. Les détails d'architecture, les choix faits et ce qui reste à tester sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
 
-Les captures d'écran ont été prises avec libadwaita 1.5 et la police Cantarell, en thème clair ; l'apparence peut légèrement différer selon la version de GNOME.
+```bash
+cargo run              # ouvre l'application
+cargo run -- --manuel  # range tout de suite
+cargo test             # tests du moteur, dont des tests de bout en bout dans un dossier personnel temporaire
+```
+
+Les captures d'écran ont été prises avec libadwaita 1.5, en thème clair ; l'apparence peut légèrement différer selon la version de GNOME.

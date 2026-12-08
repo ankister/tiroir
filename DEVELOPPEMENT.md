@@ -4,23 +4,25 @@ Fiche de reprise du projet : ce que fait l'application, comment elle est constru
 
 ## Origine
 
-L'application s'appelait **Rangeur** jusqu'à la version 1.0 (paquet `rangeur`, identifiant `fr.antoine.Rangeur`). Renommée **Tiroir** en 1.1.
+L'application s'appelait **Rangeur** jusqu'à la version 1.0 (paquet `rangeur`, identifiant `fr.antoine.Rangeur`). Renommée **Tiroir** en 1.1. Réécrite de Python en **Rust** en 2.0, avec le même comportement et les mêmes fichiers (voir « Passage à Rust »).
 
 
 Remplace un script Windows `Cleaner.bat` lancé à l'ouverture de session, puis un script Bash `rangement.sh` + unités systemd sous Fedora. Objectif : ranger automatiquement les fichiers qui arrivent dans des dossiers surveillés (Téléchargements, Bureau), avec des règles modifiables dans une interface graphique.
 
-Environnement cible : **Fedora Workstation (GNOME)**, Python 3 système, GTK 4, libadwaita ≥ 1.5, PyGObject.
+Environnement cible : **Fedora Workstation (GNOME)**, GTK 4, libadwaita ≥ 1.5. Construction : Rust ≥ 1.83 (gtk4-rs 0.10, libadwaita-rs 0.8).
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `tiroir_engine.py` | Moteur : configuration, application des règles, historique, annulation, génération des unités systemd. Aucune dépendance graphique. |
-| `app.py` | Interface GTK4 / libadwaita. Importe le moteur. |
-| `install.sh` | Installation utilisateur (sans sudo), migration depuis l'ancien script. |
+| `src/engine.rs` | Moteur : configuration, application des règles, historique, annulation, génération des unités systemd, reprise des anciennes installations. Aucune dépendance graphique. |
+| `src/ui.rs` | Interface GTK4 / libadwaita. |
+| `src/main.rs` | Point d'entrée : sans option, ouvre l'interface ; avec `--direct`, `--demarrage`, `--manuel`, `--appliquer`, `--retirer`, fait le travail du moteur sans initialiser GTK. |
+| `tests/cli.rs` | Tests de bout en bout : le vrai programme dans un dossier personnel temporaire, avec de faux `systemctl`, `gio` et `xdg-user-dir`. |
+| `install.sh` | Installation utilisateur (compile avec cargo, installe dans `~/.local`), migration depuis l'ancien script. |
 | `desinstaller.sh` | Désinstallation (`--tout` efface aussi config et historique). |
 | `fr.antoine.Tiroir.svg` | Icône. |
-| `data/` | Fichiers du paquet RPM : lanceur, `.desktop`, metainfo, unités systemd. |
+| `data/` | Fichiers du paquet RPM : `.desktop`, metainfo, unités systemd. |
 | `LISEZMOI.md` | Guide utilisateur. |
 
 Identifiant d'application : `fr.antoine.Tiroir`.
@@ -30,23 +32,23 @@ Identifiant d'application : `fr.antoine.Tiroir`.
 - L'interface ne fait **qu'éditer la configuration** et (ré)écrire les unités systemd. Le rangement tourne via systemd, **même application fermée**.
 - Unités utilisateur générées dans `~/.config/systemd/user/` :
   - `tiroir.path` : une ligne `PathChanged=` par dossier surveillé → déclenche `tiroir.service`.
-  - `tiroir.service` : `tiroir_engine.py --direct` (attend `delai` secondes, n'applique que les règles « dès l'arrivée »).
-  - `tiroir-demarrage.service` : `tiroir_engine.py --demarrage` à l'ouverture de session (`WantedBy=default.target`), applique **toutes** les règles, y compris « au démarrage ».
+  - `tiroir.service` : `tiroir --direct` (attend `delai` secondes, n'applique que les règles « dès l'arrivée »).
+  - `tiroir-demarrage.service` : `tiroir --demarrage` à l'ouverture de session (`WantedBy=default.target`), applique **toutes** les règles, y compris « au démarrage ».
 - Modes du moteur : `--direct`, `--demarrage`, `--manuel` (bouton « Ranger maintenant », sans délai, règles « dès l'arrivée » seulement), `--appliquer` (écrit les unités, `daemon-reload`, active ou coupe la surveillance selon `actif`).
-- Verrou `fcntl` (`~/.local/state/tiroir/verrou`) : un seul rangement à la fois.
+- Verrou `flock` (`~/.local/state/tiroir/verrou`) : un seul rangement à la fois.
 - Les déplacements hors d'un dossier surveillé relancent une fois le service, qui ne trouve rien : pas de boucle.
 
 ## Paquet RPM
 
-- `tiroir.spec` (noarch). Fichiers : `/usr/share/tiroir/{app.py,tiroir_engine.py}`, lanceur `/usr/bin/tiroir` (`data/tiroir.sh`), `.desktop`, icône hicolor, metainfo, unités dans `/usr/lib/systemd/user/`.
+- `tiroir.spec` (x86_64, plus noarch). Fichiers : programme `/usr/bin/tiroir`, `.desktop`, icône hicolor, metainfo, unités dans `/usr/lib/systemd/user/`. Les bibliothèques Rust viennent d'une archive `tiroir-<version>-vendor.tar.xz` (`cargo vendor --locked`) : rpmbuild n'a pas besoin du réseau. `%check` lance `cargo test`.
 - Les unités sont **fournies par le paquet**, pas générées : `tiroir.path` n'y a aucun `PathChanged=`. Le moteur écrit les dossiers dans un drop-in par utilisateur, `~/.config/systemd/user/tiroir.path.d/dossiers.conf`. Sans ce drop-in, systemd refuse `tiroir.path` (« lacks path setting ») ; il n'est activé qu'après l'écriture du drop-in.
-- Mode détecté par `system_units_installed()` (présence de `/usr/lib/systemd/user/tiroir.service`). Sinon, ancien comportement (unités générées avec `ENGINE_PATH`), donc `install.sh` marche toujours.
+- Mode détecté par `system_units_installed()` (présence de `/usr/lib/systemd/user/tiroir.service` ; la variable `TIROIR_SYSTEM_UNIT_DIR` change ce dossier, pour les tests seulement). Sinon, ancien comportement (unités générées avec le chemin du programme en cours), donc `install.sh` marche toujours.
 - Au lancement, l'application appelle `ensure_units()` dans un fil : migration (`migrate_old_installs()`) puis `apply_units()` si le drop-in n'existe pas. Rien ne tourne pour un utilisateur tant qu'il n'a pas ouvert l'application une fois.
 - Migration : coupe `rangement.*` s'ils sont activés ; retire les unités générées (repérées par `Description=Tiroir - `), `~/.local/share/tiroir`, le lanceur `~/.local/bin/tiroir`, l'entrée de menu et l'icône de `~/.local`. Config et historique gardés.
 - `tiroir --retirer` (moteur `--retirer`) : désactive les unités pour l'utilisateur et supprime le drop-in. Un RPM ne peut pas nettoyer les dossiers personnels : après `dnf remove` sans `--retirer`, il ne reste que des liens d'activation morts et le drop-in, sans effet.
-- Le lanceur accepte aussi `--manuel`, `--demarrage`, `--direct`, `--appliquer` (transmis au moteur).
-- Version 1.1 (renommage). Licence déclarée `LicenseRef-proprietary` faute de licence choisie.
-- Construit dans un conteneur Oracle Linux 10 (rpm 4.19) faute d'accès aux miroirs Fedora ; pas de `.pyc` livrés (ils dépendraient de la version de Python de construction).
+- Version 2.0 (passage à Rust). Licence déclarée `LicenseRef-proprietary` pour Tiroir faute de licence choisie, plus les licences des bibliothèques Rust incluses (MIT, Apache-2.0, Unicode-3.0, Unlicense, Zlib).
+- Construit dans un conteneur Oracle Linux 10 (rpm 4.19, rust 1.97, gtk4 4.16, libadwaita 1.6) faute d'accès aux miroirs Fedora. Les variables `CARGO_PROFILE_RELEASE_DEBUG=2` et `CARGO_PROFILE_RELEASE_STRIP=false` gardent les infos de débogage pour le paquet `-debuginfo` (sinon cargo les retire et rpmbuild échoue sur un `debugsource` vide).
+- Mise à jour 1.1 (Python, noarch) → 2.0 testée dans le conteneur : `/usr/share/tiroir` disparaît, la configuration et l'historique écrits par 1.1 sont relus tels quels.
 
 ## Reprise de Rangeur (ancien nom)
 
@@ -97,6 +99,22 @@ Fichiers cachés, liens symboliques, sous-dossiers, fichiers vides (Firefox cré
 - Annuler un déplacement remet le fichier à sa place et l'ajoute à `ignores.json` pour que la surveillance ne le range pas aussitôt. L'entrée disparaît de la liste d'ignorés quand le fichier n'est plus là.
 - Une suppression ne s'annule pas depuis l'application (passer par la corbeille).
 
+## Passage à Rust (2.0)
+
+- Même comportement que la version Python, vérifié par une comparaison automatique : les deux moteurs lancés sur 27 situations identiques (tri, conflits, corbeille en panne, annulation, configuration écrite à la main, `--appliquer`, `--retirer`, reprise de Rangeur, ancienne copie `install.sh`, avec et sans paquet) donnent les mêmes fichiers, octet pour octet (hors dates), et les mêmes appels à `systemctl`.
+- Mêmes formats : `config.json` (indentation 2, clés inconnues conservées), `historique.jsonl` et `ignores.json` écrits avec les séparateurs `, ` et `: ` de Python. Une installation 1.x est reprise telle quelle, et l'inverse marche aussi.
+- Un seul programme : les modes du moteur ne chargent pas GTK.
+- `install.sh` compile avec cargo et installe le programme dans `~/.local/share/tiroir/tiroir`. La reprise d'une copie `~/.local` reconnaît l'ancienne copie Python (`tiroir_engine.py`) comme la nouvelle (`tiroir`).
+- Interface : le choix en cas de conflit s'affiche sous son titre (il était coupé en « Garder les deux (numérot… ») ; la fenêtre d'une règle prend sa hauteur naturelle (680 px fixes coupaient la ligne « Dossier de destination »).
+- Petits écarts volontaires : un fichier de configuration illisible affiche un message dans une fenêtre au lieu de faire planter l'application ; une erreur d'enregistrement s'affiche dans un toast ; « Remettre à sa place » ne bloque plus l'interface pendant un rangement.
+
+## Problèmes connus, pas encore corrigés
+
+Repérés en relisant le code ; le comportement n'a pas été changé dans la 2.0.
+
+- **Rafale de fichiers** : quand beaucoup de changements arrivent d'un coup, systemd peut couper `tiroir.path` (limite de déclenchements des unités `.path`) ; la surveillance reste alors arrêtée jusqu'au prochain `--appliquer` ou à la prochaine session. À vérifier sur un vrai Fedora.
+- **Erreurs de `systemctl` masquées** : `install.sh` et le moteur (`--appliquer`, `ensure_units`) ignorent le résultat de `systemctl --user` ; si l'activation échoue, rien ne le signale.
+
 ## Choix faits et différences avec le script d'origine
 
 - Pas d'écrasement par défaut (le `.bat` écrasait avec `move /y`) → réglable.
@@ -104,13 +122,17 @@ Fichiers cachés, liens symboliques, sous-dossiers, fichiers vides (Firefox cré
 - `install.sh` désactive les anciennes unités `rangement.path`, `rangement-demarrage.service`, `rangement.service` ; leurs fichiers restent en place.
 - « Au démarrage » = à l'ouverture de session (le gestionnaire systemd utilisateur), donc aussi après une déconnexion/reconnexion.
 
-## Tests effectués (Ubuntu 24.04 virtuel, libadwaita 1.5, Python 3.12, écran Xvfb)
+## Tests effectués (Ubuntu 24.04 virtuel, libadwaita 1.5, écran Xvfb)
+
+Version 2.0 (Rust) : `cargo test` (tests unitaires et de bout en bout), comparaison avec le moteur Python (voir plus haut), et interface pilotée sous Xvfb : modification d'une règle, refus sans critère, réordonnancement, désactivation d'une règle, suppression avec confirmation, « Ranger maintenant », annulation depuis l'historique, coupure du rangement automatique, délai, choix en cas de conflit. Paquet construit et installé par-dessus la 1.1 dans Oracle Linux 10.
+
+Version 1.x (Python) :
 
 - Moteur : tri par extension (casse ignorée), préfixes G-code, restriction par dossier source, fichier vide et `.part` ignorés, numérotation en cas de conflit, règle « au démarrage » ignorée en mode manuel puis appliquée en mode démarrage, annulation + liste d'ignorés, génération du `.path`.
 - Interface : affichage, ouverture d'une règle, création d'une règle (refus si aucun critère), réordonnancement, « Ranger maintenant ».
 - Installation et désinstallation dans un dossier personnel temporaire.
 
-**Non testé sur un vrai Fedora** : déclenchement réel par `tiroir.path`, activation des services utilisateur, entrée dans le menu GNOME, sélecteur de dossier via le portail, confirmation de suppression d'une règle, icône.
+**Non testé sur un vrai Fedora** : déclenchement réel par `tiroir.path`, activation des services utilisateur, entrée dans le menu GNOME, sélecteur de dossier via le portail, icône.
 
 ## Pistes pour la suite
 

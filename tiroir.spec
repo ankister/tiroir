@@ -1,26 +1,29 @@
 Name:           tiroir
-Version:        1.1
+Version:        2.0
 Release:        1
 Summary:        Automatically sorts files arriving in watched folders
 Summary(fr):    Range automatiquement les fichiers des dossiers surveillés
 
-License:        LicenseRef-proprietary
+# Tiroir : licence pas encore choisie. Le reste : bibliothèques Rust
+# (gtk-rs, serde, chrono…) incluses dans le programme.
+URL:            https://github.com/ankister/tiroir
+License:        LicenseRef-proprietary AND MIT AND (MIT OR Apache-2.0) AND Unicode-3.0 AND (Unlicense OR MIT) AND Zlib
 Source0:        %{name}-%{version}.tar.gz
+# Bibliothèques Rust (crates) figées, pour construire sans accès réseau :
+#   cargo vendor --locked vendor && tar cJf tiroir-%%{version}-vendor.tar.xz vendor
+Source1:        %{name}-%{version}-vendor.tar.xz
 
-BuildArch:      noarch
-# Pas de .pyc : ils dépendraient de la version de Python de la machine de construction.
-%global _python_bytecompile_extra 0
-%global __brp_python_bytecompile %{nil}
-
-BuildRequires:  python3-devel
+BuildRequires:  cargo >= 1.83
+BuildRequires:  rust >= 1.83
+BuildRequires:  gcc
+BuildRequires:  pkgconfig(gtk4) >= 4.10
+BuildRequires:  pkgconfig(libadwaita-1) >= 1.5
 BuildRequires:  systemd-rpm-macros
 BuildRequires:  desktop-file-utils
 BuildRequires:  libappstream-glib
 
-Requires:       python3
-Requires:       python3-gobject
-Requires:       gtk4
-Requires:       libadwaita >= 1.5
+# libgtk-4 et libadwaita-1 sont ajoutées automatiquement (bibliothèques liées)
+Requires:       libadwaita%{?_isa} >= 1.5
 # gio (corbeille), xdg-user-dir (dossiers localisés), systemctl --user
 Requires:       /usr/bin/gio
 Requires:       xdg-user-dirs
@@ -29,7 +32,7 @@ Requires:       hicolor-icon-theme
 
 # L'application s'appelait Rangeur : Tiroir remplace le paquet rangeur
 Provides:       rangeur = %{version}-%{release}
-Obsoletes:      rangeur < %{version}-%{release}
+Obsoletes:      rangeur < 1.1-1
 
 %description
 Tiroir is a small GNOME application that automatically sorts the files
@@ -47,15 +50,24 @@ utilisateur et continue quand l'application est fermée.
 
 %prep
 %autosetup
+tar xf %{SOURCE1}
+mkdir -p .cargo
+cat > .cargo/config.toml <<'FIN'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+FIN
 
 %build
-# Rien à compiler.
+# Options Rust de la distribution ; infos de débogage gardées pour le paquet -debuginfo
+export RUSTFLAGS="%{?build_rustflags}"
+export CARGO_PROFILE_RELEASE_DEBUG=2 CARGO_PROFILE_RELEASE_STRIP=false
+cargo build --release --frozen --offline
 
 %install
-install -Dpm 0755 tiroir_engine.py %{buildroot}%{_datadir}/%{name}/tiroir_engine.py
-install -Dpm 0755 app.py            %{buildroot}%{_datadir}/%{name}/app.py
-
-install -Dpm 0755 data/tiroir.sh %{buildroot}%{_bindir}/tiroir
+install -Dpm 0755 target/release/tiroir %{buildroot}%{_bindir}/tiroir
 
 install -Dpm 0644 data/systemd/tiroir.path              %{buildroot}%{_userunitdir}/tiroir.path
 install -Dpm 0644 data/systemd/tiroir.service           %{buildroot}%{_userunitdir}/tiroir.service
@@ -71,8 +83,9 @@ install -Dpm 0644 data/fr.antoine.Tiroir.metainfo.xml \
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/fr.antoine.Tiroir.desktop
 appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/fr.antoine.Tiroir.metainfo.xml
-%{python3} -I -c "import ast, sys; [ast.parse(open(f, encoding='utf-8').read()) for f in sys.argv[1:]]" \
-    tiroir_engine.py app.py
+export RUSTFLAGS="%{?build_rustflags}"
+export CARGO_PROFILE_RELEASE_DEBUG=2 CARGO_PROFILE_RELEASE_STRIP=false
+cargo test --release --frozen --offline
 
 %post
 %systemd_user_post tiroir.path tiroir-demarrage.service
@@ -83,7 +96,6 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/fr.antoine.Tir
 %files
 %doc LISEZMOI.md DEVELOPPEMENT.md
 %{_bindir}/tiroir
-%{_datadir}/%{name}/
 %{_userunitdir}/tiroir.path
 %{_userunitdir}/tiroir.service
 %{_userunitdir}/tiroir-demarrage.service
@@ -92,6 +104,14 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/fr.antoine.Tir
 %{_metainfodir}/fr.antoine.Tiroir.metainfo.xml
 
 %changelog
+* Tue Dec 08 2026 Antoine - 2.0-1
+- Tiroir réécrit en Rust (gtk4-rs, libadwaita-rs) : un seul programme,
+  /usr/bin/tiroir, pour l'interface et le rangement. Python n'est plus requis.
+- Mêmes fonctions, mêmes fichiers de règles et d'historique : rien à refaire
+  en passant de la version 1.1.
+- Interface : le choix « Garder les deux (numéroter) » n'est plus coupé, et
+  la fenêtre d'une règle montre le dossier de destination en entier.
+
 * Tue Dec 08 2026 Antoine - 1.1-1
 - Rangeur devient Tiroir : nouveau nom, identifiant fr.antoine.Tiroir,
   commande tiroir, unités tiroir.*, dossiers ~/.config/tiroir et
