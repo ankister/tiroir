@@ -118,7 +118,7 @@ pub fn plain_notes(markdown: &str, max: usize) -> String {
     }
 }
 
-/// 2.0.0 -> 2.0 (comme le numéro du paquet RPM et des releases).
+/// 0.2.0 -> 0.2 (comme le numéro du paquet RPM et des releases).
 pub fn display_version(v: &str) -> String {
     v.strip_suffix(".0")
         .filter(|s| s.contains('.'))
@@ -126,7 +126,7 @@ pub fn display_version(v: &str) -> String {
         .to_string()
 }
 
-/// Numéros de version comparés chiffre par chiffre : 2.0 = 2.0.0 < 2.0.1 < 2.1 < 10.0.
+/// Numéros de version comparés chiffre par chiffre : 0.2 = 0.2.0 < 0.2.1 < 0.3 < 0.10 < 1.0.
 fn numbers(v: &str) -> Vec<u64> {
     v.split(['.', '-', '+'])
         .map_while(|p| p.parse::<u64>().ok())
@@ -324,6 +324,31 @@ mod tests {
         assert!(!is_newer("1.9", "2.0.0"));
         assert!(!is_newer("nimporte", "2.0.0"));
         assert!(is_newer("2.1-rc1", "2.0.0"));
+        // Numérotation 0.x (Tiroir 0.2)
+        assert!(is_newer("0.3", "0.2.0"));
+        assert!(is_newer("0.2.1", "0.2.0"));
+        assert!(is_newer("0.10", "0.9.0"));
+        assert!(!is_newer("0.2", "0.2.0"));
+        assert!(!is_newer("0.1.9", "0.2.0"));
+    }
+
+    #[test]
+    fn zero_x_tags_against_current_version() {
+        assert_eq!(CURRENT_VERSION, env!("CARGO_PKG_VERSION"));
+        let rel = |tag: &str| -> Release {
+            serde_json::from_str(&format!(
+                r#"{{"tag_name": "{tag}", "html_url": "https://x", "assets": [
+                  {{"name": "tiroir-0.3-1.{arch}.rpm", "browser_download_url": "https://x/bin", "size": 2}}]}}"#,
+                arch = std::env::consts::ARCH
+            ))
+            .unwrap()
+        };
+        let current = display_version(CURRENT_VERSION);
+        assert!(!rel(&format!("v{current}")).is_newer());
+        assert!(!rel(&format!("v{CURRENT_VERSION}")).is_newer());
+        assert!(rel("v99.0").is_newer());
+        assert!(!rel("v0.0.1").is_newer());
+        assert!(rel("v0.3").rpm_asset().is_some());
     }
 
     #[test]
@@ -365,6 +390,7 @@ mod tests {
         assert_eq!(display_version("2.0.0"), "2.0");
         assert_eq!(display_version("2.1.3"), "2.1.3");
         assert_eq!(display_version("2.0"), "2.0");
+        assert_eq!(display_version("0.2.0"), "0.2");
     }
 
     #[test]

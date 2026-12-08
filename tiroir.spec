@@ -1,5 +1,8 @@
 Name:           tiroir
-Version:        2.1
+# Numérotation repartie à 0.2 (après 1.1 et 2.0) : l'Epoch fait passer 1:0.2
+# devant les versions déjà installées. Ne jamais le baisser ni le retirer.
+Epoch:          1
+Version:        0.2
 Release:        1
 Summary:        Automatically sorts files arriving in watched folders
 Summary(fr):    Range automatiquement les fichiers des dossiers surveillés
@@ -35,7 +38,7 @@ Requires:       glib-networking
 Recommends:     /usr/bin/pkexec
 
 # L'application s'appelait Rangeur : Tiroir remplace le paquet rangeur
-Provides:       rangeur = %{version}-%{release}
+Provides:       rangeur = %{epoch}:%{version}-%{release}
 Obsoletes:      rangeur < 1.1-1
 
 %description
@@ -109,7 +112,9 @@ cargo test --release --frozen --offline
 %{_metainfodir}/fr.antoine.Tiroir.metainfo.xml
 
 %changelog
-* Tue Dec 08 2026 Antoine - 2.1-1
+* Tue Dec 08 2026 Antoine - 1:0.2-1
+- Nouvelle numérotation : la version Rust devient 0.2 (Epoch 1 pour passer
+  devant 1.1 et 2.0 déjà installées).
 - Mise à jour depuis GitHub : Tiroir cherche une nouvelle release au
   lancement (désactivable) ou à la demande, télécharge le RPM, vérifie sa
   somme SHA-256 et l'installe avec dnf après accord (pkexec).
